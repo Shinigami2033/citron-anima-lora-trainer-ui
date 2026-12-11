@@ -1,0 +1,538 @@
+Command: accelerate launch --config_file app_configs/accelerate_gpu.yaml --num_cpu_threads_per_process 1 --gpu_ids 0 /workspace/app/sd-scripts/anima_train_network.py --config_file /workspace/app/configs/Sonoka_Kikuchi_lora_unholy_training_2026-07-14_084055.toml --dataset_config /workspace/app/configs/Sonoka_Kikuchi_lora_unholy_dataset_2026-07-14_084055.toml
+Started: 2026-07-14T08:46:30.107718
+
+2026-07-14 08:46:39 INFO     Loading settings from                  args.py:1166
+                             /workspace/app/configs/Sonoka_Kikuchi_             
+                             lora_unholy_training_2026-07-14_084055             
+                             .toml...                                           
+2026-07-14 08:46:40 INFO     Loading dataset config from    train_network.py:926
+                             /workspace/app/configs/Sonoka_                     
+                             Kikuchi_lora_unholy_dataset_20                     
+                             26-07-14_084055.toml                               
+                    INFO     prepare images.           dreambooth_dataset.py:274
+                    INFO     get image size from name  dreambooth_dataset.py:149
+                             of cache files                                     
+
+  0%|          | 0/20 [00:00<?, ?it/s]
+100%|██████████| 20/20 [00:00<00:00, 393831.36it/s]
+                    INFO     set image size from cache dreambooth_dataset.py:179
+                             files: 0/20                                        
+                    INFO     found directory           dreambooth_dataset.py:221
+                             /workspace/app/datasets/s                          
+                             onoka contains 20 image                            
+                             files                                              
+
+read caption:   0%|          | 0/20 [00:00<?, ?it/s]
+read caption: 100%|██████████| 20/20 [00:00<00:00, 331.47it/s]
+                    INFO     200 train images with     dreambooth_dataset.py:320
+                             repeats.                                           
+                    INFO     0 reg images with         dreambooth_dataset.py:324
+                             repeats.                                           
+                    WARNING  no regularization images  dreambooth_dataset.py:329
+                             /                                                  
+                             正則化画像が見つかりませ                           
+                             んでした                                           
+                    INFO     [Dataset 0]                      config_util.py:587
+                               batch_size: 1                                    
+                               resolution: (768, 768)                           
+                               skip_image_resolution: None                      
+                               resize_interpolation: None                       
+                               enable_bucket: True                              
+                               min_bucket_reso: 256                             
+                               max_bucket_reso: 4096                            
+                               bucket_reso_steps: 64                            
+                               bucket_no_upscale: False                         
+                                                                                
+                               [Subset 0 of Dataset 0]                          
+                                 image_dir:                                     
+                             "/workspace/app/datasets/sonoka"                   
+                                 image_count: 20                                
+                                 num_repeats: 10                                
+                                 shuffle_caption: False                         
+                                 keep_tokens: 0                                 
+                                 caption_dropout_rate: 0.1                      
+                                 caption_dropout_every_n_epoc                   
+                             hs: 0                                              
+                                 caption_tag_dropout_rate:                      
+                             0.0                                                
+                                 caption_prefix: None                           
+                                 caption_suffix: None                           
+                                 color_aug: False                               
+                                 flip_aug: False                                
+                                 face_crop_aug_range: None                      
+                                 random_crop: False                             
+                                 token_warmup_min: 1,                           
+                                 token_warmup_step: 0,                          
+                                 alpha_mask: False                              
+                                 resize_interpolation: None                     
+                                 custom_attributes: {}                          
+                                 is_reg: False                                  
+                                 class_tokens: None                             
+                                 caption_extension: .txt                        
+                                                                                
+                                                                                
+                    INFO     [Prepare dataset 0]              config_util.py:599
+                    INFO     loading image sizes.                 dataset.py:623
+
+  0%|          | 0/20 [00:00<?, ?it/s]
+100%|██████████| 20/20 [00:00<00:00, 601.79it/s]
+                    INFO     make buckets                         dataset.py:646
+                    INFO     number of images (including repeats) dataset.py:692
+                             /                                                  
+                             各bucketの画像枚数（繰り返し回数を含               
+                             む）                                               
+                    INFO     bucket 0: resolution (640, 896),     dataset.py:697
+                             count: 200                                         
+                    INFO     mean ar error (without repeats):     dataset.py:705
+                             0.0369047619047619                                 
+                    INFO     Timestep sampling:          flux_train_utils.py:565
+                             timestep_sampling=sigmoid,                         
+                             discrete_flow_shift=1.0                            
+                             (IGNORED for                                       
+                             timestep_sampling='sigmoid'                        
+                             ; only 'sigma' and 'shift'                         
+                             use it), sigmoid_scale=1.0                         
+                    INFO     preparing accelerator         train_network.py:1000
+accelerator device: cuda
+                    INFO     Loading Qwen3 text       anima_train_network.py:102
+                             encoder...                                         
+                    INFO     Loading Qwen3 text encoder from  anima_utils.py:201
+                             /workspace/app/models/anima/text                   
+                             _encoder/qwen_3_06b_base.safeten                   
+                             sors                                               
+2026-07-14 08:46:54 INFO     Loaded Qwen3 state dict: <All    anima_utils.py:248
+                             keys matched successfully>                         
+                    INFO     Loaded Qwen3 text encoder.       anima_utils.py:256
+                             Parameters: 596,049,920                            
+2026-07-14 08:46:55 INFO     Loading Anima VAE...     anima_train_network.py:107
+                    INFO     Initializing VAE  qwen_image_autoencoder_kl.py:1609
+                    INFO     Loading VAE from  qwen_image_autoencoder_kl.py:1631
+                             /workspace/app/mo                                  
+                             dels/anima/vae/qw                                  
+                             en_image_vae.safe                                  
+                             tensors                                            
+2026-07-14 08:46:56 INFO     Converted ComfyUI qwen_image_autoencoder_kl.py:1538
+                             AutoencoderKL                                      
+                             state dict keys                                    
+                             to official                                        
+                             format                                             
+                    INFO     Loaded VAE: <All  qwen_image_autoencoder_kl.py:1638
+                             keys matched                                       
+                             successfully>                                      
+                    INFO     [Dataset 0]                         dataset.py:1311
+                    INFO     caching latents with caching         dataset.py:752
+                             strategy.                                          
+                    INFO     caching latents...                   dataset.py:802
+
+  0%|          | 0/20 [00:00<?, ?it/s]
+  5%|▌         | 1/20 [00:01<00:24,  1.30s/it]
+ 10%|█         | 2/20 [00:02<00:20,  1.15s/it]
+ 15%|█▌        | 3/20 [00:03<00:16,  1.05it/s]
+ 20%|██        | 4/20 [00:04<00:15,  1.04it/s]
+ 25%|██▌       | 5/20 [00:04<00:13,  1.12it/s]
+ 30%|███       | 6/20 [00:05<00:11,  1.17it/s]
+ 35%|███▌      | 7/20 [00:06<00:11,  1.12it/s]
+ 40%|████      | 8/20 [00:07<00:11,  1.08it/s]
+ 45%|████▌     | 9/20 [00:08<00:09,  1.16it/s]
+ 50%|█████     | 10/20 [00:09<00:08,  1.12it/s]
+ 55%|█████▌    | 11/20 [00:10<00:08,  1.07it/s]
+ 60%|██████    | 12/20 [00:11<00:07,  1.09it/s]
+ 65%|██████▌   | 13/20 [00:12<00:06,  1.09it/s]
+ 70%|███████   | 14/20 [00:13<00:05,  1.08it/s]
+ 75%|███████▌  | 15/20 [00:13<00:04,  1.12it/s]
+ 80%|████████  | 16/20 [00:14<00:03,  1.10it/s]
+ 85%|████████▌ | 17/20 [00:15<00:02,  1.18it/s]
+ 90%|█████████ | 18/20 [00:16<00:01,  1.15it/s]
+ 95%|█████████▌| 19/20 [00:17<00:00,  1.12it/s]
+100%|██████████| 20/20 [00:18<00:00,  1.19it/s]
+100%|██████████| 20/20 [00:18<00:00,  1.11it/s]
+2026-07-14 08:47:15 INFO     move vae to cpu to save  anima_train_network.py:190
+                             memory                                             
+                    INFO     move text encoder to gpu anima_train_network.py:195
+                    INFO     [Dataset 0]                         dataset.py:1317
+                    INFO     caching Text Encoder outputs with    dataset.py:863
+                             caching strategy.                                  
+                    INFO     checking cache validity...           dataset.py:874
+
+  0%|          | 0/20 [00:00<?, ?it/s]
+100%|██████████| 20/20 [00:00<00:00, 630722.41it/s]
+                    INFO     caching Text Encoder outputs...      dataset.py:905
+
+  0%|          | 0/20 [00:00<?, ?it/s]
+  5%|▌         | 1/20 [00:00<00:07,  2.68it/s]
+ 15%|█▌        | 3/20 [00:00<00:01, 16.60it/s]
+ 25%|██▌       | 5/20 [00:00<00:00, 17.45it/s]
+ 35%|███▌      | 7/20 [00:00<00:00, 17.92it/s]
+ 45%|████▌     | 9/20 [00:00<00:00, 16.80it/s]
+ 55%|█████▌    | 11/20 [00:00<00:00, 16.89it/s]
+ 65%|██████▌   | 13/20 [00:01<00:00, 16.79it/s]
+ 75%|███████▌  | 15/20 [00:01<00:00, 17.84it/s]
+ 85%|████████▌ | 17/20 [00:01<00:00, 17.04it/s]
+ 95%|█████████▌| 19/20 [00:01<00:00, 14.49it/s]
+100%|██████████| 20/20 [00:01<00:00, 13.30it/s]
+2026-07-14 08:47:16 INFO     move text encoder back   anima_train_network.py:224
+                             to cpu                                             
+2026-07-14 08:47:17 INFO     move vae back to         anima_train_network.py:228
+                             original device                                    
+                    INFO     Loading Anima DiT model  anima_train_network.py:126
+                             with attn_mode=torch,                              
+                             split_attn: False...                               
+2026-07-14 08:47:18 INFO     Loading DiT model from           anima_utils.py:105
+                             /data/models/anima/dit/unholyDes                   
+                             ireMixDark_v20.safetensors,                        
+                             device=cuda                                        
+                    INFO     Loading model files:               lora_utils.py:90
+                             ['/data/models/anima/dit/unholyDes                 
+                             ireMixDark_v20.safetensors']                       
+                    INFO     Loading state dict without FP8    lora_utils.py:264
+                             optimization. Dtype of weight:                     
+                             torch.bfloat16, hook enabled:                      
+                             False                                              
+
+Loading unholyDesireMixDark_v20.safetensors:   0%|          | 0/685 [00:00<?, ?it/s]
+Loading unholyDesireMixDark_v20.safetensors:   7%|▋         | 49/685 [00:00<00:01, 472.99it/s]
+Loading unholyDesireMixDark_v20.safetensors:  14%|█▍        | 97/685 [00:00<00:01, 468.61it/s]
+Loading unholyDesireMixDark_v20.safetensors:  22%|██▏       | 153/685 [00:00<00:01, 497.70it/s]
+Loading unholyDesireMixDark_v20.safetensors:  30%|██▉       | 203/685 [00:00<00:00, 497.35it/s]
+Loading unholyDesireMixDark_v20.safetensors:  37%|███▋      | 253/685 [00:00<00:00, 479.37it/s]
+Loading unholyDesireMixDark_v20.safetensors:  44%|████▍     | 302/685 [00:00<00:00, 479.35it/s]
+Loading unholyDesireMixDark_v20.safetensors:  52%|█████▏    | 354/685 [00:00<00:00, 487.93it/s]
+Loading unholyDesireMixDark_v20.safetensors:  60%|██████    | 413/685 [00:00<00:00, 509.10it/s]
+Loading unholyDesireMixDark_v20.safetensors:  68%|██████▊   | 469/685 [00:00<00:00, 520.54it/s]
+Loading unholyDesireMixDark_v20.safetensors:  76%|███████▌  | 522/685 [00:01<00:00, 488.95it/s]
+Loading unholyDesireMixDark_v20.safetensors:  84%|████████▎ | 572/685 [00:01<00:00, 486.75it/s]
+                                                                                               
+2026-07-14 08:47:20 INFO     Loaded DiT model from            anima_utils.py:146
+                             /data/models/anima/dit/unholyDes                   
+                             ireMixDark_v20.safetensors,                        
+                             unexpected missing keys: 0,                        
+                             unexpected keys: 0                                 
+import network module: networks.lora_anima
+                    INFO     create LoRA network. base dim     lora_anima.py:428
+                             (rank): 20, alpha: 20                              
+                    INFO     neuron dropout: p=None, rank      lora_anima.py:429
+                             dropout: p=None, module dropout:                   
+                             p=None                                             
+                    INFO     create LoRA for Text Encoder 1:   lora_anima.py:533
+                    INFO     create LoRA for Text Encoder 1:   lora_anima.py:535
+                             196 modules.                                       
+                    INFO     create LoRA for Anima DiT: 280    lora_anima.py:547
+                             modules.                                           
+                    INFO     enable LoRA for DiT: 280 modules  lora_anima.py:591
+prepare optimizer, data loader etc.
+                    INFO     use 8-bit AdamW optimizer |        optimizer.py:106
+                             {'weight_decay': 0.1, 'betas':                     
+                             [0.9, 0.99]}                                       
+override steps. steps for 10 epochs is / 指定エポックまでのステップ数: 2000
+running training / 学習開始
+  num train images * repeats / 学習画像の数×繰り返し回数: 200
+  num validation images * repeats / 学習画像の数×繰り返し回数: 0
+  num reg images / 正則化画像の数: 0
+  num batches per epoch / 1epochのバッチ数: 200
+  num epochs / epoch数: 10
+  batch size per device / バッチサイズ: 1
+  gradient accumulation steps / 勾配を合計するステップ数 = 1
+  total optimization steps / 学習ステップ数: 2000
+2026-07-14 08:47:29 INFO     text_encoder is not needed    train_network.py:1494
+                             for training. deleting to                          
+                             save memory.                                       
+2026-07-14 08:47:30 INFO     unet dtype: torch.bfloat16,   train_network.py:1519
+                             device: cuda:0                                     
+
+steps:   0%|          | 0/2000 [00:00<?, ?it/s]
+epoch 1/10
+
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+                    INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 1                                        
+                    INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 1                                        
+                    INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 1                                        
+                    INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 1                                        
+                    INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 1                                        
+                    INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 1                                        
+                    INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 1                                        
+                    INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 1                                        
+
+steps:   0%|          | 1/2000 [00:01<1:05:02,  1.95s/it]
+steps:   0%|          | 1/2000 [00:01<1:05:03,  1.95s/it, avr_loss=0.0563]
+...
+steps:  60%|██████    | 1200/2000 [19:03<12:42,  1.05it/s, avr_loss=0.0725]
+steps:  60%|██████    | 1200/2000 [19:03<12:42,  1.05it/s, avr_loss=0.0727]
+saving checkpoint: /workspace/app/output/Sonoka_Kikuchi_lora_unholy-000006.safetensors
+removing old checkpoint: /workspace/app/output/Sonoka_Kikuchi_lora_unholy-000002.safetensors
+
+epoch 7/10
+
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+2026-07-14 09:06:39 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 7                                        
+2026-07-14 09:06:39 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 7                                        
+2026-07-14 09:06:39 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 7                                        
+2026-07-14 09:06:39 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 7                                        
+2026-07-14 09:06:39 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 7                                        
+2026-07-14 09:06:39 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 7                                        
+2026-07-14 09:06:39 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 7                                        
+2026-07-14 09:06:39 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 7                                        
+
+steps:  60%|██████    | 1201/2000 [19:04<12:41,  1.05it/s, avr_loss=0.0727]
+steps:  60%|██████    | 1201/2000 [19:04<12:41,  1.05it/s, avr_loss=0.0731]
+...
+steps:  70%|███████   | 1400/2000 [22:06<09:28,  1.06it/s, avr_loss=0.0653]
+steps:  70%|███████   | 1400/2000 [22:06<09:28,  1.06it/s, avr_loss=0.0648]
+saving checkpoint: /workspace/app/output/Sonoka_Kikuchi_lora_unholy-000007.safetensors
+removing old checkpoint: /workspace/app/output/Sonoka_Kikuchi_lora_unholy-000003.safetensors
+
+epoch 8/10
+
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+2026-07-14 09:09:43 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 8                                        
+2026-07-14 09:09:43 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 8                                        
+2026-07-14 09:09:43 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 8                                        
+2026-07-14 09:09:43 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 8                                        
+2026-07-14 09:09:43 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 8                                        
+2026-07-14 09:09:43 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 8                                        
+2026-07-14 09:09:43 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 8                                        
+2026-07-14 09:09:43 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 8                                        
+
+steps:  70%|███████   | 1401/2000 [22:07<09:27,  1.06it/s, avr_loss=0.0648]
+steps:  70%|███████   | 1401/2000 [22:07<09:27,  1.06it/s, avr_loss=0.0645]
+...
+steps:  80%|███████▉  | 1599/2000 [25:11<06:19,  1.06it/s, avr_loss=0.0655]
+steps:  80%|████████  | 1600/2000 [25:12<06:18,  1.06it/s, avr_loss=0.0655]
+steps:  80%|████████  | 1600/2000 [25:12<06:18,  1.06it/s, avr_loss=0.0654]
+saving checkpoint: /workspace/app/output/Sonoka_Kikuchi_lora_unholy-000008.safetensors
+removing old checkpoint: /workspace/app/output/Sonoka_Kikuchi_lora_unholy-000004.safetensors
+
+epoch 9/10
+
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+2026-07-14 09:12:50 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 9                                        
+2026-07-14 09:12:50 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 9                                        
+2026-07-14 09:12:50 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 9                                        
+2026-07-14 09:12:50 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 9                                        
+2026-07-14 09:12:50 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 9                                        
+2026-07-14 09:12:50 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 9                                        
+2026-07-14 09:12:50 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 9                                        
+2026-07-14 09:12:50 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 9                                        
+
+steps:  80%|████████  | 1601/2000 [25:13<06:17,  1.06it/s, avr_loss=0.0654]
+steps:  80%|████████  | 1601/2000 [25:13<06:17,  1.06it/s, avr_loss=0.0654]
+...
+steps:  90%|█████████ | 1800/2000 [28:20<03:08,  1.06it/s, avr_loss=0.068]
+steps:  90%|█████████ | 1800/2000 [28:20<03:08,  1.06it/s, avr_loss=0.0681]
+saving checkpoint: /workspace/app/output/Sonoka_Kikuchi_lora_unholy-000009.safetensors
+removing old checkpoint: /workspace/app/output/Sonoka_Kikuchi_lora_unholy-000005.safetensors
+
+epoch 10/10
+
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+huggingface/tokenizers: The current process just got forked, after parallelism has already been used. Disabling parallelism to avoid deadlocks...
+To disable this warning, you can either:
+	- Avoid using `tokenizers` before the fork if possible
+	- Explicitly set the environment variable TOKENIZERS_PARALLELISM=(true | false)
+2026-07-14 09:16:00 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 10                                       
+2026-07-14 09:16:00 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 10                                       
+2026-07-14 09:16:00 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 10                                       
+2026-07-14 09:16:00 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 10                                       
+2026-07-14 09:16:00 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 10                                       
+2026-07-14 09:16:00 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 10                                       
+2026-07-14 09:16:00 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 10                                       
+2026-07-14 09:16:00 INFO     epoch is incremented. current_epoch: dataset.py:464
+                             0, epoch: 10                                       
+
+steps:  90%|█████████ | 1801/2000 [28:22<03:08,  1.06it/s, avr_loss=0.0681]
+steps:  90%|█████████ | 1801/2000 [28:22<03:08,  1.06it/s, avr_loss=0.0684]
+...
+steps: 100%|██████████| 2000/2000 [31:43<00:00,  1.05it/s, avr_loss=0.0688]
+saving checkpoint: /workspace/app/output/Sonoka_Kikuchi_lora_unholy.safetensors
+2026-07-14 09:19:23 INFO     model saved.                  train_network.py:1863
+
+steps: 100%|██████████| 2000/2000 [31:44<00:00,  1.05it/s, avr_loss=0.0688]
