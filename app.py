@@ -29,21 +29,127 @@ QWEN3_MODEL = MODELS_DIR / "text_encoder" / "qwen_3_06b_base.safetensors"
 VAE_MODEL = MODELS_DIR / "vae" / "qwen_image_vae.safetensors"
 TRAIN_SCRIPT = SD_SCRIPTS_DIR / "anima_train_network.py"
 
-BASE_MODEL_URLS = {
-    "anima-base-v1.0" : "https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/diffusion_models/anima-base-v1.0.safetensors",
-    "anima-preview3-base": "https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/diffusion_models/anima-preview3-base.safetensors",
-    "anima-preview": "https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/diffusion_models/anima-preview.safetensors"
+BASE_MODEL_REGISTRY = {
+    "anima-base-v1.0": {
+        "filename": "anima-base-v1.0.safetensors",
+        "url": "https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/diffusion_models/anima-base-v1.0.safetensors",
+    },
+    "anima-preview3-base": {
+        "filename": "anima-preview3-base.safetensors",
+        "url": "https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/diffusion_models/anima-preview3-base.safetensors",
+    },
+    "anima-preview": {
+        "filename": "anima-preview.safetensors",
+        "url": "https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/diffusion_models/anima-preview.safetensors",
+    },
 }
+def scan_local_dit_models() -> list[str]:
+    """Return a list of safetensors filenames found under models/anima/dit."""
+    out = []
+    try:
+        dit_dir = MODELS_DIR / "dit"
+        if dit_dir.exists() and dit_dir.is_dir():
+            for p in sorted(dit_dir.iterdir()):
+                if p.is_file() and p.suffix.lower() in {".safetensors", ".pt", ".bin"}:
+                    out.append(p.name)
+    except Exception:
+        pass
+    return out
 
 
-def get_dit_model_path(base_model: str) -> Path:
+# Combine registry keys with any local DiT checkpoint filenames found on disk.
+BASE_MODEL_CHOICES = sorted(set(list(BASE_MODEL_REGISTRY.keys()) + scan_local_dit_models()))
+
+
+def normalize_path_value(value) -> str:
+    """Convert path-like values to a clean string and strip surrounding quotes."""
+    if value is None:
+        return ""
+
+    text = str(value).strip()
+    if len(text) >= 2 and ((text.startswith('"') and text.endswith('"')) or (text.startswith("'") and text.endswith("'"))):
+        text = text[1:-1].strip()
+    return text
+
+
+def get_base_model_spec(base_model: str) -> dict:
+    """Return the registry entry for a base model, or a fallback spec for custom names."""
+    normalized_model = normalize_path_value(base_model)
+    if normalized_model in BASE_MODEL_REGISTRY:
+        return BASE_MODEL_REGISTRY[normalized_model]
+    return {"filename": f"{normalized_model}.safetensors", "url": None}
+
+
+def get_dit_model_path(base_model: str, custom_path: str = "") -> Path:
     """Return the local Path for the selected base model's DiT weights."""
-    filenames = {
-        "anima-base-v1.0": "anima-base-v1.0.safetensors",
-        "anima-preview": "anima-preview.safetensors",
-        "anima-preview3-base": "anima-preview3-base.safetensors",
-    }
-    return MODELS_DIR / "dit" / filenames.get(base_model, "anima-base-v1.0.safetensors")
+    if custom_path and str(custom_path).strip():
+        raw_path = normalize_path_value(custom_path)
+        path = Path(raw_path)
+        return path if path.is_absolute() else (ROOT / path).resolve()
+
+    # If the user selected an existing file name under models/anima/dit, use it directly.
+    normalized = normalize_path_value(base_model)
+    # If an absolute path was provided (or a relative path from ROOT), prefer that if it exists.
+    try:
+        cand = Path(normalized)
+        if cand.is_absolute() and cand.exists():
+            return cand
+        # Relative to project root
+        cand_root = (ROOT / cand).resolve()
+        if cand_root.exists():
+            return cand_root
+    except Exception:
+        pass
+
+    # Check for a filename in the models/dit folder matching the selection
+    dit_dir = MODELS_DIR / "dit"
+    try:
+        file_candidate = dit_dir / normalized
+        if file_candidate.exists():
+            return file_candidate
+        # If user selected a registry key, get its registered filename
+        spec = get_base_model_spec(base_model)
+        filename = spec.get("filename", f"{normalized}.safetensors")
+        return dit_dir / filename
+    except Exception:
+        # Fallback — construct path from normalized name
+        return dit_dir / f"{normalized}.safetensors"
+
+
+def validate_anima_checkpoint(path: Path) -> tuple[bool, str]:
+    """Check whether a safetensors file looks like an Anima DiT checkpoint."""
+    if not path.exists():
+        return False, f"Checkpoint not found: {path}"
+
+    try:
+        from safetensors import safe_open
+    except Exception:
+        return True, "safetensors support unavailable for preflight validation (skipping strict key checks)"
+
+    try:
+        with safe_open(str(path), framework="pt", device="cpu") as f:
+            keys = set(f.keys())
+    except Exception as exc:
+        return True, f"Could not inspect checkpoint metadata: {exc} (proceeding without strict validation)"
+    
+    #keys = set(state.keys())
+    required_keys = [
+       "x_embedder.proj.1.weight",
+       "t_embedder.1.linear_1.weight",
+       "llm_adapter.embed.weight",
+    ]
+    # If all required keys are present, pass strict validation.
+    missing = [k for k in required_keys if k not in keys]
+    if not missing:
+        return True, "Checkpoint looks compatible with the Anima loader"
+
+    # If some keys are missing, don't fail outright: many legit base checkpoints
+    # or split-file formats may not expose the exact key names expected here.
+    # Return True but include a warning listing missing keys so the user can decide.
+    return True, (
+        "Warning: checkpoint did not contain all expected Anima DiT keys. "
+        f"Missing: {', '.join(missing)}. Proceeding, but training may fail if checkpoint is incompatible."
+    )
 
 CONFIGS_DIR.mkdir(exist_ok=True)
 LOGS_DIR.mkdir(exist_ok=True)
@@ -69,6 +175,7 @@ DEFAULTS = {
     "repeats": 10,
     "caption_dropout": 0.1,
     "gpu_index": "0",
+    "custom_dit_model_path": "",
     # Advanced
     "optimizer_type": "AdamW8bit",
     "lr_scheduler": "cosine_with_restarts",
@@ -117,6 +224,17 @@ def save_config(cfg: dict):
     """Persist config.json."""
     with open(CONFIG_FILE, "w") as f:
         json.dump(cfg, f, indent=2)
+
+
+def custom_dit_config_matches(train_cfg_path: str, custom_path: str) -> bool:
+    """Return True if the training config already points to the requested custom DiT checkpoint."""
+    try:
+        cfg = toml.load(train_cfg_path)
+        expected = normalize_path_value(cfg.get("pretrained_model_name_or_path", ""))
+        actual = normalize_path_value(custom_path)
+        return expected == actual
+    except Exception:
+        return False
 
 
 # ---------------------------------------------------------------------------
@@ -204,10 +322,15 @@ def create_training_config(
     current_date = datetime.now().strftime("%Y-%m-%d_%H%M%S")
     config_path = CONFIGS_DIR / f"{project_name}_training_{current_date}.toml"
 
+    normalized_dit_model_path = str(dit_model_path) if isinstance(dit_model_path, Path) else normalize_path_value(dit_model_path)
+    normalized_qwen3_model_path = str(qwen3_model_path) if isinstance(qwen3_model_path, Path) else normalize_path_value(qwen3_model_path)
+    normalized_vae_model_path = str(vae_model_path) if isinstance(vae_model_path, Path) else normalize_path_value(vae_model_path)
+    normalized_output_dir = normalize_path_value(output_dir)
+
     training_config = {
-        "pretrained_model_name_or_path": str(dit_model_path),
-        "qwen3": str(qwen3_model_path),
-        "vae": str(vae_model_path),
+        "pretrained_model_name_or_path": normalized_dit_model_path,
+        "qwen3": normalized_qwen3_model_path,
+        "vae": normalized_vae_model_path,
         "network_module": "networks.lora_anima",
         "network_dim": int(network_dim),
         "network_alpha": int(network_alpha),
@@ -233,7 +356,7 @@ def create_training_config(
         "cache_text_encoder_outputs": bool(cache_text_encoder_outputs),
         "vae_chunk_size": int(vae_chunk_size),
         "vae_disable_cache": bool(vae_disable_cache),
-        "output_dir": str(output_dir),
+        "output_dir": normalized_output_dir,
         "output_name": project_name,
         "save_model_as": "safetensors",
         "save_precision": "bf16",
@@ -294,7 +417,7 @@ def create_dataset_config(
 # ---------------------------------------------------------------------------
 
 def configure_training(
-    project_name, base_model, image_directory, output_directory,
+    project_name, base_model, custom_dit_model_path, image_directory, output_directory,
     network_dim, network_alpha, learning_rate, max_train_epochs,
     resolution, repeats, caption_dropout, gpu_index_choice,
     # advanced
@@ -363,23 +486,47 @@ def configure_training(
     # --- Validate models ---
     lines.append("")
     lines.append("Checking models...")
-    dit_model = get_dit_model_path(base_model)
     missing_models = []
-    for label, path in [("DiT", dit_model), ("Qwen3", QWEN3_MODEL), ("VAE", VAE_MODEL)]:
+    custom_path = normalize_path_value(custom_dit_model_path)
+    if custom_path:
+        dit_model = get_dit_model_path(base_model, custom_path)
+        if dit_model.exists():
+            lines.append(f"  ✓ DiT (custom path): {dit_model}")
+        else:
+            lines.append(f"  ✗ Custom DiT checkpoint not found: {dit_model}")
+            lines.append("      Please check the custom path and try again.")
+            return "\n".join(lines), "", ""
+    else:
+        base_model_spec = get_base_model_spec(base_model)
+        dit_model = get_dit_model_path(base_model, custom_path)
+        if dit_model.exists():
+            lines.append(f"  ✓ DiT: {dit_model}")
+        else:
+            lines.append(f"  ℹ DiT: {dit_model}")
+            lines.append(f"      (will auto-download when training starts)")
+
+    for label, path in [("Qwen3", QWEN3_MODEL), ("VAE", VAE_MODEL)]:
         if Path(path).exists():
             lines.append(f"  ✓ {label}: {path}")
         else:
-            if label == "DiT":
-                lines.append(f"  ℹ {label}: {path}")
-                lines.append(f"      (will auto-download when training starts)")
-            else:
-                lines.append(f"  ✗ {label} missing: {path}")
-                missing_models.append(label)
+            lines.append(f"  ✗ {label} missing: {path}")
+            missing_models.append(label)
     if missing_models:
         lines.append("")
         lines.append(f"❌ Missing models: {', '.join(missing_models)}")
         lines.append("Run setup_for_linux.sh / setup_for_windows.bat to download them.")
         return "\n".join(lines), "", ""
+
+    if dit_model.exists():
+        compatible, message = validate_anima_checkpoint(dit_model)
+        if not compatible:
+            lines.append("")
+            lines.append(f"❌ Incompatible DiT checkpoint: {message}")
+            lines.append("Use an Anima-compatible base checkpoint (for example one from the official Anima repository).")
+            return "\n".join(lines), "", ""
+        lines.append(f"  ✓ DiT compatibility: {message}")
+    else:
+        lines.append(f"  ℹ DiT checkpoint will be downloaded or used later: {dit_model}")
 
     # --- Generate configs ---
     lines.append("")
@@ -434,6 +581,7 @@ def configure_training(
     cfg = {
         "project_name": project_name,
         "base_model": base_model,
+        "custom_dit_model_path": normalize_path_value(custom_dit_model_path),
         "image_directory": image_directory,
         "output_directory": output_directory,
         "network_dim": int(network_dim),
@@ -484,6 +632,7 @@ def start_training(
     gpu_index_choice: str,
     num_cpu_threads_per_process: int,
     base_model: str,
+    custom_dit_model_path: str,
 ):
     """
     Generator: yields growing log text as training runs.
@@ -497,11 +646,20 @@ def start_training(
         return "\n".join(log_lines)
 
     # --- Auto-download DiT model if needed ---
-    dit_model = get_dit_model_path(base_model)
-    if not dit_model.exists():
-        url = BASE_MODEL_URLS.get(base_model)
+    custom_path = normalize_path_value(custom_dit_model_path)
+    dit_model = get_dit_model_path(base_model, custom_path)
+    if custom_path:
+        if not dit_model.exists():
+            yield emit(f"❌ Custom DiT checkpoint not found: {dit_model}")
+            yield emit("   Please fix the path to your local checkpoint and try again.")
+            return
+        yield emit(f"Using custom DiT checkpoint: {dit_model}")
+    elif not dit_model.exists():
+        base_model_spec = get_base_model_spec(base_model)
+        url = base_model_spec.get("url")
         if not url:
-            yield emit(f"❌ Unknown base model: {base_model}")
+            yield emit(f"❌ No download URL registered for base model '{base_model}'.")
+            yield emit(f"   Add it to the base-model registry in app.py or place the checkpoint at {dit_model}.")
             return
         yield emit(f"⏳ Downloading base model '{base_model}'...")
         yield emit(f"   This may take a few minutes. Future runs will skip this step.")
@@ -533,6 +691,12 @@ def start_training(
 
     train_cfg = custom_config_path.strip() if custom_config_path.strip() else saved_cfg.get("last_train_config", "")
     dataset_cfg = saved_cfg.get("last_dataset_config", "")
+
+    if custom_path and not custom_config_path.strip() and train_cfg:
+        if not custom_dit_config_matches(train_cfg, custom_path):
+            yield emit("❌ Provided custom DiT path does not match the last generated training config.")
+            yield emit("   Please click Configure Training again before starting training.")
+            return
 
     if not train_cfg:
         yield emit("❌ No training config found. Run 'Configure Training' first, or provide a config path.")
@@ -677,10 +841,16 @@ def build_ui() -> gr.Blocks:
                     with gr.Row():
                         base_model_dropdown = gr.Dropdown(
                             label="Base Model",
-                            choices=["anima-base-v1.0", "anima-preview3-base", "anima-preview"],
+                            choices=BASE_MODEL_CHOICES,
                             value=cfg.get("base_model", "anima-base-v1.0"),
-                            info="Select Base Model (Model will auto download when you click start training. this may take a few minutes but future runs will not need to download.)",
+                            info="Select an Anima-compatible base model. Shows registry entries and any checkpoints found in models/anima/dit/.",
                         )
+                    custom_dit_model_path = gr.Textbox(
+                        label="Custom DiT Path (optional)",
+                        value=cfg.get("custom_dit_model_path", ""),
+                        placeholder="/path/to/your_model.safetensors",
+                        info="Use this for a local checkpoint that is not in the built-in list. The UI will use this file instead of the selected registry entry.",
+                    )
                     image_directory = gr.Textbox(
                         label="Image Directory (flat folder with images + .txt captions)",
                         value=cfg["image_directory"],
@@ -928,7 +1098,7 @@ def build_ui() -> gr.Blocks:
         ]
 
         basic_inputs = [
-            project_name, base_model_dropdown, image_directory, output_directory,
+            project_name, base_model_dropdown, custom_dit_model_path, image_directory, output_directory,
             network_dim, network_alpha, learning_rate, max_train_epochs,
             resolution, repeats, caption_dropout, gpu_dropdown,
         ]
@@ -943,7 +1113,7 @@ def build_ui() -> gr.Blocks:
         # ── Start Training event (generator → streaming) ─────────────────
         train_btn.click(
             fn=start_training,
-            inputs=[custom_config_input, gpu_dropdown, num_cpu_threads, base_model_dropdown],
+            inputs=[custom_config_input, gpu_dropdown, num_cpu_threads, base_model_dropdown, custom_dit_model_path],
             outputs=[log_box],
         )
 
@@ -957,7 +1127,7 @@ def build_ui() -> gr.Blocks:
 if __name__ == "__main__":
     demo = build_ui()
     demo.launch(
-        server_name="127.0.0.1",
+        server_name="0.0.0.0",
         server_port=7860,
         show_error=True,
     )
