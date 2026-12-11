@@ -1,4 +1,17 @@
-
+> [!NOTE]
+> **This repository is a community fork of [citronlegacy/citron-anima-lora-trainer-ui](https://github.com/citronlegacy/citron-anima-lora-trainer-ui).**
+>
+> **Fork maintained by:** [Shinigami2033](https://github.com/Shinigami2033)
+>
+> **What this fork adds or changes:**
+> - Supports a custom local **Anima DiT checkpoint path** in the UI, instead of being limited to the built-in base model list.
+> - Automatically detects supported `.safetensors`, `.pt`, and `.bin` checkpoints in `models/anima/dit/` and adds them to the Base Model dropdown.
+> - Performs an improved checkpoint compatibility check before training and shows clear warnings for missing or potentially incompatible models.
+> - Normalizes entered and generated model/output paths to reduce issues caused by quotes or relative paths.
+> - Keeps the last generated configuration in sync when a custom checkpoint is selected, preventing training with mismatched settings.
+> - Serves Gradio on `0.0.0.0:7860`, making the UI accessible from other devices on the local network.
+>
+> The original project remains the upstream source for this fork. The main application and standard setup scripts are kept compatible with the original workflow.
 
 # Anima LoRA Trainer — Local Gradio UI
 
