@@ -12,6 +12,9 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
+# Pinned kohya-ss/sd-scripts commit (tested with this app)
+SD_SCRIPTS_COMMIT="88ff6b5391e89822d0463df8769591273d0d28b1"
+
 echo "============================================================"
 echo "  Anima LoRA Trainer — Linux Setup (RTX 5000-series)"
 echo "============================================================"
@@ -58,6 +61,8 @@ echo ""
 if [ ! -d "sd-scripts" ]; then
     echo "[2/7] Cloning kohya-ss/sd-scripts..."
     git clone https://github.com/kohya-ss/sd-scripts.git sd-scripts
+    git -C sd-scripts checkout --quiet "$SD_SCRIPTS_COMMIT"
+    echo "      ✓ Pinned to commit ${SD_SCRIPTS_COMMIT:0:7}."
     echo "      ✓ sd-scripts cloned."
 else
     echo "[2/7] sd-scripts already present — skipping clone."

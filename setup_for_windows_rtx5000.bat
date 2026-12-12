@@ -2,6 +2,9 @@
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
+:: Pinned kohya-ss/sd-scripts commit (tested with this app)
+set "SD_SCRIPTS_COMMIT=88ff6b5391e89822d0463df8769591273d0d28b1"
+
 echo ============================================================
 echo   Anima LoRA Trainer -- Windows Setup (RTX 5000-series)
 echo.
@@ -44,6 +47,12 @@ if not exist "sd-scripts" (
     if errorlevel 1 (
         echo ERROR: Failed to clone sd-scripts.
         echo        Make sure git is installed and in your PATH.
+        pause
+        exit /b 1
+    )
+    git -C sd-scripts checkout --quiet !SD_SCRIPTS_COMMIT!
+    if errorlevel 1 (
+        echo ERROR: Failed to check out sd-scripts commit !SD_SCRIPTS_COMMIT!.
         pause
         exit /b 1
     )
