@@ -59,3 +59,8 @@ coverage.xml
 
 # VS Code
 .vscode/
+
+# Training data, results and external dependency (cloned by setup scripts)
+datasets/
+output/
+sd-scripts/
