@@ -64,3 +64,6 @@ coverage.xml
 datasets/
 output/
 sd-scripts/
+
+# Screenshots (e.g. UI screenshots for review)
+Screenshot*.png
