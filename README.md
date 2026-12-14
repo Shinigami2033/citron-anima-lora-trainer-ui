@@ -10,6 +10,8 @@
 > - Normalizes entered and generated model/output paths to reduce issues caused by quotes or relative paths.
 > - Keeps the last generated configuration in sync when a custom checkpoint is selected, preventing training with mismatched settings.
 > - Serves Gradio on `0.0.0.0:7860`, making the UI accessible from other devices on the local network.
+> - Adds a built-in **folder browser** (📁 Browse…) for the Image and Output Directory, so you no longer have to type paths by hand.
+> - Pins **kohya-ss/sd-scripts** to a tested commit in all setup scripts, so fresh installs are not broken by upstream changes.
 >
 > The original project remains the upstream source for this fork. The main application and standard setup scripts are kept compatible with the original workflow.
 
@@ -77,6 +79,14 @@ run_windows.bat
 
 Open your browser at **http://127.0.0.1:7860**
 
+### sd-scripts version
+
+The setup scripts clone [kohya-ss/sd-scripts](https://github.com/kohya-ss/sd-scripts)
+and check out a fixed, tested commit (`SD_SCRIPTS_COMMIT` at the top of each
+setup script). To upgrade, change that value in all four setup scripts, delete
+the `sd-scripts/` folder and run the setup again. An existing `sd-scripts/`
+folder is kept as it is (no re-clone, no checkout).
+
 ---
 
 ## Project Structure
@@ -92,7 +102,9 @@ local_anima_trainer_gradio/
 ├── run_linux.sh                     # Launch app (Linux/macOS)
 ├── run_windows.bat                  # Launch app (Windows)
 │
-├── sd-scripts/                # kohya-ss/sd-scripts (cloned by setup)
+├── sd-scripts/                # kohya-ss/sd-scripts (cloned by setup, pinned commit)
+├── datasets/                  # Your training datasets, one subfolder per dataset
+├── output/                    # Trained LoRA files, one subfolder per project
 ├── models/
 │   └── anima/
 │       ├── dit/               # anima-preview.safetensors  (4.18 GB)
@@ -132,11 +144,32 @@ mycharname, 1girl, long blonde hair, blue eyes, high quality, detailed
 
 1. Open **http://127.0.0.1:7860**
 2. Fill in **Project Name**, **Image Directory**, and **Output Directory** on the **Training** tab.
+   Use the **📁 Browse…** buttons to pick the folders (see [Folder Browser](#folder-browser)).
 3. Adjust **Network Dim/Alpha, Learning Rate, Epochs, Resolution, Repeats** as needed.
 4. Switch to the **Advanced Settings** tab if you want to change optimizer, scheduler, batch size, etc.
 5. Click **⚙️ Configure Training** — this validates your dataset, checks models, estimates steps, and generates the TOML config files.
 6. Click **🚀 Start Training** — logs stream live into the Training Log box.
 7. Trained LoRA (`.safetensors`) is saved to your Output Directory.
+
+### Folder Browser
+
+Next to **Image Directory** and **Output Directory** there is a **📁 Browse…**
+button. It opens a small folder browser directly below the field:
+
+- Click a subfolder to open it, **⬆ Up** goes back one level.
+- **✓ Use this folder** puts the current folder into the field.
+- Type a name into the *New folder name* field and click **➕ Create** to create a subfolder, e.g. for a new dataset or project.
+- For the Image Directory it shows how many images the current folder contains
+  and how many of them are missing a `.txt` caption.
+
+The Image Directory browser is limited to `datasets/`, the Output Directory
+browser to `output/` (both inside the app folder). Put your datasets into
+`datasets/<name>/` to select them with one click. You can still type any other
+path into the fields by hand.
+
+> A web browser cannot pass local folder paths to the app for security reasons,
+> which is why the folders are browsed on the machine running the app. This also
+> works when you open the UI from another device on your network.
 
 ### Custom config
 
