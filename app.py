@@ -301,6 +301,145 @@ def validate_dataset(image_dir: str) -> tuple[int, list[str], list[str]]:
 
 
 # ---------------------------------------------------------------------------
+# Folder picker (browse server-side folders from the browser)
+# ---------------------------------------------------------------------------
+# A browser cannot hand absolute folder paths to the server, so instead the UI
+# lists folders below a fixed root directory and lets the user click through.
+
+DATASETS_DIR = ROOT / "datasets"
+OUTPUT_DIR = ROOT / "output"
+
+_INVALID_FOLDER_CHARS = set('/\\:*?"<>|')
+
+
+def _picker_resolve(root: Path, path_value) -> Path:
+    """Return path_value as an existing directory inside root, else root itself."""
+    root = root.resolve()
+    text = normalize_path_value(path_value)
+    if text:
+        try:
+            p = Path(text)
+            if not p.is_absolute():
+                p = ROOT / p
+            p = p.resolve()
+            if p.is_dir() and p.is_relative_to(root):
+                return p
+        except (OSError, ValueError):
+            pass
+    return root
+
+
+def _picker_subfolders(directory: Path) -> list[str]:
+    try:
+        names = [c.name for c in directory.iterdir() if c.is_dir() and not c.name.startswith(".")]
+    except OSError:
+        return []
+    return sorted(names, key=str.lower)
+
+
+def _picker_view(root: Path, directory: Path, count_images: bool, note: str = ""):
+    """Return (state, info markdown, radio update) for the given directory."""
+    root = root.resolve()
+    rel = directory.relative_to(root).as_posix()
+    shown = root.name if rel == "." else f"{root.name}/{rel}"
+    lines = [f"📂 `{shown}`"]
+    if count_images:
+        try:
+            n, missing, _ = validate_dataset(str(directory))
+            line = f"🖼️ {n} image(s)"
+            if missing:
+                line += f", {len(missing)} without .txt caption"
+            lines.append(line)
+        except OSError:
+            pass
+    subfolders = _picker_subfolders(directory)
+    if not subfolders:
+        lines.append("_no subfolders_")
+    if note:
+        lines.append(note)
+    return str(directory), " · ".join(lines), gr.update(choices=subfolders, value=None)
+
+
+FOLDER_PICKER_CSS = """
+.dir-row { align-items: flex-end !important; background: var(--block-background-fill) !important; }
+.dir-row .browse-btn {
+    margin: 0 10px 10px 0 !important;
+    align-self: flex-end !important;
+    height: 41px !important;
+}
+.folder-picker {
+    margin: 0 10px 10px 10px !important;
+    padding: 8px 12px !important;
+    gap: 6px !important;
+    border: 1px solid var(--border-color-primary) !important;
+    border-left: 3px solid var(--color-accent) !important;
+    border-radius: var(--radius-md) !important;
+    background: var(--background-fill-secondary) !important;
+}
+.folder-picker .picker-info p { margin: 0 !important; font-size: var(--text-sm); }
+.folder-picker .picker-folders label { padding: 2px 10px !important; font-size: var(--text-sm) !important; }
+.folder-picker .picker-row { align-items: center !important; gap: 6px !important; flex-wrap: wrap !important; }
+.folder-picker .picker-row input { padding: 4px 8px !important; font-size: var(--text-sm) !important; }
+"""
+
+
+def folder_picker(target: gr.Textbox, browse_btn: gr.Button, root: Path, count_images: bool = False) -> None:
+    """Render a collapsible folder browser below `target`, restricted to `root`."""
+    root = root.resolve()
+    current = gr.State(str(root))
+
+    with gr.Column(visible=False, elem_classes="folder-picker") as panel:
+        info = gr.Markdown(elem_classes="picker-info")
+        folders = gr.Radio(
+            choices=[], value=None, show_label=False, container=False,
+            elem_classes="picker-folders",
+        )
+        with gr.Row(elem_classes="picker-row"):
+            up_btn = gr.Button("⬆ Up", size="sm", scale=0, min_width=60)
+            use_btn = gr.Button("✓ Use this folder", variant="primary", size="sm", scale=0, min_width=130)
+            close_btn = gr.Button("✕ Close", size="sm", scale=0, min_width=70)
+            new_name = gr.Textbox(
+                placeholder="New folder name", show_label=False, container=False,
+                max_lines=1, scale=1, min_width=140,
+            )
+            create_btn = gr.Button("➕ Create", size="sm", scale=0, min_width=90)
+
+    def open_picker(value):
+        root.mkdir(parents=True, exist_ok=True)
+        return (*_picker_view(root, _picker_resolve(root, value), count_images), gr.update(visible=True))
+
+    def enter_folder(cur, name):
+        if not name:
+            return gr.skip(), gr.skip(), gr.skip()
+        return _picker_view(root, _picker_resolve(root, Path(cur) / name), count_images)
+
+    def go_up(cur):
+        directory = _picker_resolve(root, cur)
+        if directory != root:
+            directory = directory.parent
+        return _picker_view(root, directory, count_images)
+
+    def create_folder(cur, name):
+        directory = _picker_resolve(root, cur)
+        name = (name or "").strip()
+        if not name or name in {".", ".."} or any(ch in _INVALID_FOLDER_CHARS for ch in name):
+            note = '⚠️ Invalid folder name. Do not use / \\ : * ? " < > |'
+            return (*_picker_view(root, directory, count_images, note), gr.skip())
+        try:
+            (directory / name).mkdir(exist_ok=True)
+        except OSError as e:
+            return (*_picker_view(root, directory, count_images, f"⚠️ Could not create folder: {e}"), gr.skip())
+        return (*_picker_view(root, directory / name, count_images, f"✓ Folder `{name}` ready."), "")
+
+    browse_btn.click(open_picker, inputs=[target], outputs=[current, info, folders, panel])
+    folders.input(enter_folder, inputs=[current, folders], outputs=[current, info, folders])
+    up_btn.click(go_up, inputs=[current], outputs=[current, info, folders])
+    create_btn.click(create_folder, inputs=[current, new_name], outputs=[current, info, folders, new_name])
+    use_btn.click(lambda cur: (cur, gr.update(visible=False)), inputs=[current], outputs=[target, panel])
+    close_btn.click(lambda: gr.update(visible=False), outputs=[panel])
+
+
+# ---------------------------------------------------------------------------
 # TOML config generation (ported directly from the notebook)
 # ---------------------------------------------------------------------------
 
@@ -802,7 +941,7 @@ def build_ui() -> gr.Blocks:
         GPU_CHOICES[0] if GPU_CHOICES else "0",
     )
 
-    with gr.Blocks(title="Anima LoRA Trainer") as demo:
+    with gr.Blocks(title="Anima LoRA Trainer", css=FOLDER_PICKER_CSS) as demo:
         gr.Markdown(
             """# 🍋 Citron's Anima LoRA Trainer
 
@@ -851,16 +990,31 @@ def build_ui() -> gr.Blocks:
                         placeholder="/path/to/your_model.safetensors",
                         info="Use this for a local checkpoint that is not in the built-in list. The UI will use this file instead of the selected registry entry.",
                     )
-                    image_directory = gr.Textbox(
-                        label="Image Directory (flat folder with images + .txt captions)",
-                        value=cfg["image_directory"],
-                        placeholder="/path/to/my_dataset",
-                    )
-                    output_directory = gr.Textbox(
-                        label="Output Directory (where trained LoRA is saved)",
-                        value=cfg["output_directory"],
-                        placeholder="/path/to/output",
-                    )
+                    with gr.Row(elem_classes="dir-row"):
+                        image_directory = gr.Textbox(
+                            label="Image Directory (flat folder with images + .txt captions)",
+                            value=cfg["image_directory"],
+                            placeholder="Click 'Browse…' to pick a folder in datasets/",
+                            max_lines=1,
+                            scale=1,
+                        )
+                        image_browse_btn = gr.Button(
+                            "📁 Browse…", size="sm", scale=0, min_width=100, elem_classes="browse-btn",
+                        )
+                    folder_picker(image_directory, image_browse_btn, DATASETS_DIR, count_images=True)
+
+                    with gr.Row(elem_classes="dir-row"):
+                        output_directory = gr.Textbox(
+                            label="Output Directory (where trained LoRA is saved)",
+                            value=cfg["output_directory"],
+                            placeholder="Click 'Browse…' to pick a folder in output/",
+                            max_lines=1,
+                            scale=1,
+                        )
+                        output_browse_btn = gr.Button(
+                            "📁 Browse…", size="sm", scale=0, min_width=100, elem_classes="browse-btn",
+                        )
+                    folder_picker(output_directory, output_browse_btn, OUTPUT_DIR)
 
                 with gr.Group():
                     gr.Markdown("### Network")
