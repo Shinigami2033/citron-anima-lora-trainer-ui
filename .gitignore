@@ -67,3 +67,6 @@ sd-scripts/
 
 # Screenshots (e.g. UI screenshots for review)
 Screenshot*.png
+
+# Private notes / prompts
+documentation/anweisung.md
