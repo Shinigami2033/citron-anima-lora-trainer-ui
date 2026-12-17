@@ -176,12 +176,32 @@ Setup:
   `documentation/anweisung.md`, *not included in this repository* — write your own).
   The placeholder `[@TRIGGER]` is replaced with the trigger word from the UI.
   The model should answer with the caption as a single line, ideally inside a
-  code block; every caption is made to start with the trigger word.
+  code block.
+- **Character notes (optional):** facts about *this* character and dataset, sent
+  with every image. Use three short parts: *Identity (never tag)* – permanent
+  features such as hair, eyes, skin, marks (mention anything that could be mistaken
+  for clothing); *Outfit (tag when visible)* – the usual clothes as a comma-separated
+  list of Danbooru tags (the model copies your wording); *Dataset* – what kind of
+  images the folder contains (e.g. 3D game screenshots, German subtitles).
+  An example is shown in the UI under *How to write character notes*. Notes are
+  not saved – keep them in a text file next to your dataset.
+- **Automatic clean-up:** every caption starts with the trigger word, tags are
+  lowercased and duplicates are removed.
+- **Tag check:** tags that are not in the WD tagger vocabulary (~10,800 tags) are
+  listed per image and summarized at the end of the log. They are *not* removed –
+  they may be invented phrases ("slight smile") or just rare valid tags. Use the
+  list to improve your instruction file or character notes.
 - **Stop** cancels a running tagger or refinement run.
 
 **Backups:** before any `.txt` is overwritten (in step 1 or 2), the original is
 kept once as `<name>.txt.bak`. Existing `.bak` files are never overwritten, so the
 very first version is always recoverable. sd-scripts ignores `.bak` files.
+
+**Restore:** *↩️ Restore original captions (.bak)* copies every `<name>.txt.bak`
+back to `<name>.txt`, e.g. to run the refinement again from the original draft tags
+after changing the instruction. The captions before the restore are kept once as
+`<name>.txt.prev`. Running the refinement again *without* restoring is also possible:
+the model then reviews its own previous captions.
 
 > Check a few captions before training — the LLM can still be wrong. If your
 > images show real people, prefer a local model so the images stay on your machine.

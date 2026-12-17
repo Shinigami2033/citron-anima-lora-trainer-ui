@@ -395,8 +395,46 @@ def run_wd_tagger_ui(folder, overwrite, threshold):
     ))
 
 
-def refine_captions_ui(folder, trigger, instruction_path, base_url):
-    yield from _stream_log(captioning.refine_captions(folder, instruction_path, trigger, base_url))
+def refine_captions_ui(folder, trigger, instruction_path, base_url, character_notes):
+    yield from _stream_log(captioning.refine_captions(
+        folder, instruction_path, trigger, base_url,
+        character_notes=character_notes,
+        known_tags=captioning.load_known_tags(WD_TAGGER_MODEL_DIR),
+    ))
+
+
+def restore_captions_ui(folder):
+    yield from _stream_log(captioning.restore_backups(folder))
+
+
+CHARACTER_NOTES_HELP = """
+**What are character notes for?**
+The instruction file is the same for every dataset. Character notes tell the model what is special about
+*this* character, so it does not tag identity features or confuse them with clothing. They are sent with
+every image and take priority over the draft tags. They are not saved, so keep your notes somewhere
+(e.g. a text file next to your dataset) and paste them in again for the next run.
+
+**How to write them** – short, plain English, one topic per line:
+
+- **Identity (never tag):** permanent features that belong to the trigger word – hair, eyes, skin, marks,
+  tattoos, body. Mention features the model could mistake for clothing (e.g. a dark skin gradient on the
+  legs looks like pantyhose).
+- **Outfit (tag when visible):** the character's usual clothes and accessories **as a comma-separated list of
+  Danbooru tags** (singular form). The model copies your wording, so write `crop top, black shirt, ribbed shirt`,
+  not "black ribbed crop top". It only tags the items that are visible in each image.
+- **Dataset hints:** what kind of images the folder contains (e.g. "all images are 3D game screenshots",
+  "screenshots contain German subtitles", "one image is a 2D fan illustration").
+
+**Example**
+```
+Identity (never tag): long black hair in a folded ponytail, yellow eyes, grey marks on the left cheek,
+dark gradient on lower legs and feet (this is skin, NOT pantyhose or socks).
+Outfit (tag when visible): crop top, black shirt, ribbed shirt, shoulder cutout, long sleeves, metal collar,
+chain, black gloves, denim shorts, cutoffs, black belt, anklet.
+Dataset: most images are 3D game screenshots ("3d"); many have German subtitles ("subtitled").
+```
+Keep it to the facts that matter – long notes make every request slower and can distract the model.
+"""
 
 
 FOLDER_PICKER_CSS = """
@@ -406,6 +444,9 @@ FOLDER_PICKER_CSS = """
     align-self: flex-end !important;
     height: 41px !important;
 }
+.restore-row { background: var(--block-background-fill) !important; padding: 8px 10px !important;
+    align-items: center !important; gap: 12px !important; }
+.restore-row p { margin: 0 !important; font-size: var(--text-sm); color: var(--body-text-color-subdued); }
 .folder-picker {
     margin: 0 10px 10px 10px !important;
     padding: 8px 12px !important;
@@ -1304,6 +1345,14 @@ def build_ui() -> gr.Blocks:
                             "📁 Browse…", size="sm", scale=0, min_width=100, elem_classes="browse-btn",
                         )
                     folder_picker(caption_directory, caption_browse_btn, DATASETS_DIR, count_images=True)
+                    with gr.Row(equal_height=True, elem_classes="restore-row"):
+                        restore_btn = gr.Button(
+                            "↩️ Restore original captions (.bak)", size="sm", scale=0, min_width=260,
+                        )
+                        gr.Markdown(
+                            "Copies every `<name>.txt.bak` back to `<name>.txt`, e.g. to run Qwen again from the "
+                            "original draft tags. The captions before the restore are kept once as `<name>.txt.prev`."
+                        )
 
                 with gr.Group():
                     gr.Markdown("### Step 1 · WD Tagger (draft tags)")
@@ -1335,6 +1384,18 @@ def build_ui() -> gr.Blocks:
                             placeholder="/path/to/instruction.md",
                             max_lines=1,
                         )
+                    caption_notes = gr.Textbox(
+                        label="Character notes (optional)",
+                        lines=4,
+                        placeholder=(
+                            "Identity (never tag): ...\n"
+                            "Outfit (tag when visible): ...\n"
+                            "Dataset: ..."
+                        ),
+                        info="Facts about this character and dataset that the model must know. See the help below.",
+                    )
+                    with gr.Accordion("ℹ️ How to write character notes", open=False):
+                        gr.Markdown(CHARACTER_NOTES_HELP)
                     caption_base_url = gr.Textbox(
                         label="Server URL (OpenAI-compatible)",
                         value=os.environ.get(captioning.BASE_URL_ENV, ""),
@@ -1360,9 +1421,10 @@ def build_ui() -> gr.Blocks:
                 )
                 refine_event = refine_btn.click(
                     fn=refine_captions_ui,
-                    inputs=[caption_directory, caption_trigger, caption_instruction, caption_base_url],
+                    inputs=[caption_directory, caption_trigger, caption_instruction, caption_base_url, caption_notes],
                     outputs=[caption_log],
                 )
+                restore_btn.click(fn=restore_captions_ui, inputs=[caption_directory], outputs=[caption_log])
                 caption_stop_btn.click(fn=None, cancels=[wd_event, refine_event])
 
         # ── All advanced inputs collected for passing to configure_training ─

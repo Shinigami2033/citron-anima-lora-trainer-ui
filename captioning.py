@@ -11,6 +11,7 @@ The API key is never stored: it is read from the LLAMA_API_KEY environment varia
 """
 
 import base64
+import csv
 import io
 import json
 import os
@@ -34,6 +35,9 @@ API_KEY_ENV = "LLAMA_API_KEY"
 BASE_URL_ENV = "LLAMA_BASE_URL"
 
 TRIGGER_PLACEHOLDERS = ("\\[@TRIGGER]", "[@TRIGGER]")
+
+# Valid Danbooru style/medium tags that the WD tagger vocabulary does not contain.
+EXTRA_KNOWN_TAGS = {"3d", "anime screencap", "pixel art", "game cg", "official art"}
 
 
 # ---------------------------------------------------------------------------
@@ -218,7 +222,65 @@ def chat_completion(base_url: str, api_key: str, messages: list, timeout: int = 
     return result["choices"][0]["message"].get("content") or ""
 
 
-def refine_captions(folder, instruction_path, trigger: str, base_url: str) -> Iterator[str]:
+# ---------------------------------------------------------------------------
+# Caption post-processing: trigger first, duplicates removed, unknown tags flagged
+# ---------------------------------------------------------------------------
+
+def tagger_vocabulary_file(model_dir: Path) -> Path:
+    return Path(model_dir) / WD_TAGGER_REPO.replace("/", "_") / "selected_tags.csv"
+
+
+def load_known_tags(model_dir: Path) -> set[str] | None:
+    """All tag names the WD tagger knows (underscores replaced by spaces), or None if not downloaded."""
+    csv_file = tagger_vocabulary_file(model_dir)
+    if not csv_file.is_file():
+        return None
+    with open(csv_file, newline="", encoding="utf-8") as f:
+        known = {row["name"].replace("_", " ").strip().lower() for row in csv.DictReader(f) if row.get("name")}
+    return known | EXTRA_KNOWN_TAGS
+
+
+def _normalize_tag(tag: str) -> str:
+    return re.sub(r"\s+", " ", tag.replace("_", " ")).strip().lower()
+
+
+def clean_caption(caption: str, trigger: str) -> tuple[str, list[str]]:
+    """Put the trigger first, normalize tags and drop duplicates. Returns (caption, removed duplicates)."""
+    trigger_key = _normalize_tag(trigger)
+    seen, tags, duplicates = set(), [], []
+    for raw in caption.split(","):
+        tag = _normalize_tag(raw)
+        if not tag or tag == trigger_key:
+            continue
+        if tag in seen:
+            duplicates.append(tag)
+            continue
+        seen.add(tag)
+        tags.append(tag)
+    return ", ".join([trigger] + tags), duplicates
+
+
+def restore_backups(folder) -> Iterator[str]:
+    """Copy every <name>.txt.bak back to <name>.txt. The current .txt is kept once as <name>.txt.prev."""
+    folder = _check_folder(folder)
+    backups = sorted(folder.glob("*.txt.bak"), key=lambda p: p.name.lower())
+    yield f"Folder: {folder}"
+    if not backups:
+        yield "No .txt.bak files found - nothing to restore."
+        return
+    for bak in backups:
+        txt = bak.with_name(bak.name[: -len(".bak")])
+        if txt.exists():
+            shutil.copy2(txt, txt.with_name(txt.name + ".prev"))
+        shutil.copy2(bak, txt)
+    yield f"✓ Restored {len(backups)} caption(s) from .txt.bak (the .bak files are kept)."
+    yield "ℹ️ The captions before this restore are saved once as <name>.txt.prev."
+
+
+def refine_captions(
+    folder, instruction_path, trigger: str, base_url: str,
+    character_notes: str = "", known_tags: set[str] | None = None,
+) -> Iterator[str]:
     """Let the vision model rewrite every image's .txt. Yields log lines."""
     folder = _check_folder(folder)
     trigger = (trigger or "").strip()
@@ -235,21 +297,29 @@ def refine_captions(folder, instruction_path, trigger: str, base_url: str) -> It
         raise ValueError(f"Instruction file not found: {instruction_path}")
 
     system_prompt = load_instruction(instruction_path, trigger)
+    character_notes = (character_notes or "").strip()
     images = list_images(folder)
     pairs = [img for img in images if caption_file(img).exists()]
     without_txt = [img.name for img in images if not caption_file(img).exists()]
 
     yield f"Folder: {folder}"
     yield f"{len(pairs)} image(s) with .txt to refine, {len(without_txt)} without .txt (skipped)."
+    yield "Character notes: " + ("used" if character_notes else "none")
+    if known_tags is None:
+        yield "ℹ️ Tag check skipped: tagger vocabulary not found (run the WD tagger once to download it)."
 
-    done, failed = 0, []
+    done, failed, unknown_count = 0, [], {}
     for i, img in enumerate(pairs, 1):
         txt = caption_file(img)
         draft = txt.read_text(encoding="utf-8", errors="replace").strip()
+        request = f"File name: {txt.name}\n"
+        if character_notes:
+            request += f"CHARACTER NOTES (from the user, they take priority):\n{character_notes}\n\n"
+        request += f"Draft tags (WD tagger or an earlier caption, may contain mistakes):\n{draft}"
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": [
-                {"type": "text", "text": f"File name: {txt.name}\nWD tagger draft tags:\n{draft}"},
+                {"type": "text", "text": request},
                 {"type": "image_url", "image_url": {"url": encode_image(img)}},
             ]},
         ]
@@ -263,15 +333,26 @@ def refine_captions(folder, instruction_path, trigger: str, base_url: str) -> It
             failed.append(img.name)
             yield f"[{i}/{len(pairs)}] ❌ {img.name}: no caption found in the answer, file left unchanged."
             continue
-        if not caption.lower().startswith(trigger.lower()):
-            caption = f"{trigger}, {caption}"
+        caption, duplicates = clean_caption(caption, trigger)
         backup_caption(txt)
         txt.write_text(caption + "\n", encoding="utf-8")
         done += 1
         yield f"[{i}/{len(pairs)}] ✓ {txt.name}: {caption}"
+        if duplicates:
+            yield f"      ↳ removed duplicates: {', '.join(duplicates)}"
+        if known_tags is not None:
+            unknown = [t for t in caption.split(", ")[1:] if t not in known_tags]
+            if unknown:
+                yield f"      ↳ ⚠️ not in tagger vocabulary (check): {', '.join(unknown)}"
+                for t in unknown:
+                    unknown_count[t] = unknown_count.get(t, 0) + 1
 
     yield f"✓ Finished: {done} caption(s) updated, {len(failed)} failed."
     if failed:
         yield f"⚠️ Failed: {', '.join(failed)}"
     if without_txt:
         yield f"ℹ️ Without .txt (run the WD tagger first): {', '.join(without_txt)}"
+    if unknown_count:
+        ranked = sorted(unknown_count.items(), key=lambda kv: (-kv[1], kv[0]))
+        yield ("⚠️ Tags not in the tagger vocabulary (may be invented or just rare), count: "
+               + ", ".join(f"{t} ({n})" for t, n in ranked))
