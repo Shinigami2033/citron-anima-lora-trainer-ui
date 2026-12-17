@@ -12,6 +12,8 @@
 > - Serves Gradio on `0.0.0.0:7860`, making the UI accessible from other devices on the local network.
 > - Adds a built-in **folder browser** (📁 Browse…) for the Image and Output Directory, so you no longer have to type paths by hand.
 > - Pins **kohya-ss/sd-scripts** to a tested commit in all setup scripts, so fresh installs are not broken by upstream changes.
+> - Adds a **Captioning** tab: draft tags with the WD tagger, then optional refinement by a local vision LLM (e.g. Qwen via llama.cpp) following your own instruction file.
+> - Pins `torchvision` / `torchaudio` to versions matching `torch==2.9.1` in the RTX 5000 setup scripts (an unpinned `torchaudio` broke sd-scripts imports).
 >
 > The original project remains the upstream source for this fork. The main application and standard setup scripts are kept compatible with the original workflow.
 
@@ -42,6 +44,8 @@ Shout out to [Aitrepreneur](https://www.youtube.com/@Aitrepreneur)! Thanks for m
 - `git` in PATH
 - `wget` (Linux) or `curl` (Windows) for model downloads
 - ~6 GB free disk space for models + ~2 GB for sd-scripts dependencies
+- Optional, for the Captioning tab: ~1.2 GB for the WD tagger model, and an
+  OpenAI-compatible server with a vision model for the refinement step (see [Captioning](#captioning))
 
 ---
 
@@ -94,7 +98,8 @@ folder is kept as it is (no re-clone, no checkout).
 ```
 local_anima_trainer_gradio/
 ├── app.py                           # Gradio UI and training orchestrator
-├── requirements.txt                 # Gradio + toml (app deps only)
+├── captioning.py                    # WD tagger + vision-LLM caption refinement
+├── requirements.txt                 # App deps: gradio, toml, onnx, onnxruntime
 ├── setup_for_linux.sh               # One-time setup — Linux/macOS (RTX 3000/4000 series)
 ├── setup_for_linux_rtx5000.sh       # One-time setup — Linux/macOS (RTX 5070/5080/5090)
 ├── setup_for_windows.bat            # One-time setup — Windows (RTX 3000/4000 series)
@@ -106,10 +111,11 @@ local_anima_trainer_gradio/
 ├── datasets/                  # Your training datasets, one subfolder per dataset
 ├── output/                    # Trained LoRA files, one subfolder per project
 ├── models/
-│   └── anima/
-│       ├── dit/               # anima-preview.safetensors  (4.18 GB)
-│       ├── text_encoder/      # qwen_3_06b_base.safetensors (1.19 GB)
-│       └── vae/               # qwen_image_vae.safetensors  (254 MB)
+│   ├── anima/
+│   │   ├── dit/               # anima-preview.safetensors  (4.18 GB)
+│   │   ├── text_encoder/      # qwen_3_06b_base.safetensors (1.19 GB)
+│   │   └── vae/               # qwen_image_vae.safetensors  (254 MB)
+│   └── wd14_tagger/           # WD tagger model (downloaded on first use, ~1.2 GB)
 ├── configs/                   # Auto-generated TOML configs (per run)
 ├── logs/                      # Training logs (one file per run)
 └── config.json                # Persistent UI settings (auto-saved)
@@ -137,6 +143,48 @@ Example caption:
 ```
 mycharname, 1girl, long blonde hair, blue eyes, high quality, detailed
 ```
+
+---
+
+## Captioning
+
+The **Captioning** tab creates and improves the `.txt` caption files of a dataset
+folder (the same folder you train with). It has two independent steps:
+
+**Step 1 · WD Tagger (draft tags)**
+Runs the WD tagger from sd-scripts ([SmilingWolf/wd-eva02-large-tagger-v3](https://huggingface.co/SmilingWolf/wd-eva02-large-tagger-v3), CPU via onnxruntime)
+on all images of the folder and writes one `.txt` per image with the same base name.
+The model is downloaded once to `models/wd14_tagger/` on first use.
+
+- Images that already have a `.txt` are **skipped** by default. Tick
+  *Overwrite existing .txt files* to re-tag them.
+- *Tag threshold*: lower = more tags (more mistakes), higher = fewer, safer tags.
+
+**Step 2 · Vision LLM refinement**
+For every image that has a `.txt`, the image, its current tags and your
+instruction file are sent to an OpenAI-compatible vision model (tested with
+Qwen on a llama.cpp server with a multimodal projector). The answer replaces the `.txt`.
+
+Setup:
+
+| Environment variable | Purpose |
+|---|---|
+| `LLAMA_BASE_URL` | Server URL, e.g. `http://localhost:8080/v1` (can also be changed in the UI) |
+| `LLAMA_API_KEY` | API key of the server. Only read from the environment, never stored in `config.json` or logs |
+
+- **Instruction file:** a Markdown file with your captioning rules (default
+  `documentation/anweisung.md`, *not included in this repository* — write your own).
+  The placeholder `[@TRIGGER]` is replaced with the trigger word from the UI.
+  The model should answer with the caption as a single line, ideally inside a
+  code block; every caption is made to start with the trigger word.
+- **Stop** cancels a running tagger or refinement run.
+
+**Backups:** before any `.txt` is overwritten (in step 1 or 2), the original is
+kept once as `<name>.txt.bak`. Existing `.bak` files are never overwritten, so the
+very first version is always recoverable. sd-scripts ignores `.bak` files.
+
+> Check a few captions before training — the LLM can still be wrong. If your
+> images show real people, prefer a local model so the images stay on your machine.
 
 ---
 
@@ -215,6 +263,9 @@ time you launch the app.
 | "No images found" | Verify images are not named `.txt` only |
 | `accelerate` not found | Make sure you're running via the `run_*.sh/bat` script |
 | Model missing | Re-run `setup_for_linux.sh` / `setup_for_windows.bat` |
+| `_torchaudio.abi3.so: undefined symbol` | `torchaudio` does not match `torch`. Install the matching build, e.g. `pip install torchaudio==2.9.1+cu128 --index-url https://download.pytorch.org/whl/cu128` |
+| Captioning: "LLAMA_API_KEY is not set" | Set the environment variable before starting the app (it is never read from a file) |
+| Captioning: "Server not reachable" | Check the Server URL and that the vision server is running and reachable from where the app runs |
 
 ---
 
@@ -223,3 +274,4 @@ time you launch the app.
 - Original Colab notebook: [citronlegacy/citron-colab-anima-lora-trainer](https://github.com/citronlegacy/citron-colab-anima-lora-trainer)
 - Training backend: [kohya-ss/sd-scripts](https://github.com/kohya-ss/sd-scripts)
 - Model: [circlestone-labs/Anima](https://huggingface.co/circlestone-labs/Anima)
+- WD tagger: [SmilingWolf/wd-eva02-large-tagger-v3](https://huggingface.co/SmilingWolf/wd-eva02-large-tagger-v3)
