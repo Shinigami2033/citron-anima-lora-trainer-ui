@@ -68,7 +68,7 @@ if not exist "sd-scripts" (
 echo.
 echo [3/7] Installing PyTorch 2.9.1+cu128 for RTX 5000-series (sm_120)...
 pip uninstall -y torch torchvision torchaudio 2>nul
-pip install torch==2.9.1+cu128 torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
+pip install torch==2.9.1+cu128 torchvision==0.24.1+cu128 torchaudio==2.9.1+cu128 --index-url https://download.pytorch.org/whl/cu128
 echo       PyTorch cu128 installed.
 
 :: Verify GPU
@@ -89,7 +89,7 @@ echo       sd-scripts requirements installed.
 :: Re-pin torch to cu128 in case sd-scripts overwrote it
 echo.
 echo       Re-pinning PyTorch to cu128 (in case sd-scripts overwrote it)...
-pip install torch==2.9.1+cu128 torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128 --quiet
+pip install torch==2.9.1+cu128 torchvision==0.24.1+cu128 torchaudio==2.9.1+cu128 --index-url https://download.pytorch.org/whl/cu128 --quiet
 echo       PyTorch cu128 confirmed.
 
 :: -----------------------------------------------------------------------------
