@@ -1,2 +1,4 @@
 gradio>=4.0.0,<6.0.0
 toml>=0.10.2
+onnx>=1.16
+onnxruntime>=1.18

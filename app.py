@@ -5,6 +5,7 @@ Anima LoRA Trainer — Local Gradio UI
 import json
 import math
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -13,6 +14,8 @@ from pathlib import Path
 
 import gradio as gr
 import toml
+
+import captioning
 
 # ---------------------------------------------------------------------------
 # Paths (all relative to the project root where app.py lives)
@@ -358,6 +361,42 @@ def _picker_view(root: Path, directory: Path, count_images: bool, note: str = ""
     if note:
         lines.append(note)
     return str(directory), " · ".join(lines), gr.update(choices=subfolders, value=None)
+
+
+# ---------------------------------------------------------------------------
+# Captioning (WD tagger + Qwen refinement), logic lives in captioning.py
+# ---------------------------------------------------------------------------
+
+INSTRUCTION_FILE = ROOT / "documentation" / "anweisung.md"
+WD_TAGGER_MODEL_DIR = ROOT / "models" / "wd14_tagger"
+
+_PROGRESS_LINE = re.compile(r"\d+%\|")
+
+
+def _stream_log(lines, max_lines: int = 500):
+    """Turn a generator of log lines into growing log text; tqdm progress lines replace each other."""
+    log: list[str] = []
+    try:
+        for line in lines:
+            if _PROGRESS_LINE.search(line) and log and _PROGRESS_LINE.search(log[-1]):
+                log[-1] = line
+            else:
+                log.append(line)
+            yield "\n".join(log[-max_lines:])
+    except Exception as e:
+        log.append(f"❌ {e}")
+        yield "\n".join(log[-max_lines:])
+
+
+def run_wd_tagger_ui(folder, overwrite, threshold):
+    yield from _stream_log(captioning.run_wd_tagger(
+        folder, SD_SCRIPTS_DIR, WD_TAGGER_MODEL_DIR,
+        overwrite=bool(overwrite), general_threshold=float(threshold),
+    ))
+
+
+def refine_captions_ui(folder, trigger, instruction_path, base_url):
+    yield from _stream_log(captioning.refine_captions(folder, instruction_path, trigger, base_url))
 
 
 FOLDER_PICKER_CSS = """
@@ -1239,6 +1278,92 @@ def build_ui() -> gr.Blocks:
                             precision=0,
                             minimum=1,
                         )
+
+            # ================================================================
+            # TAB 3 — Captioning
+            # ================================================================
+            with gr.Tab("Captioning"):
+                gr.Markdown(
+                    "Create and improve the `.txt` captions of a dataset. "
+                    "**Step 1** writes draft tags with the WD tagger, **step 2** lets the Qwen vision model "
+                    "rewrite them using your instruction file. Before a `.txt` is overwritten, the original "
+                    "is kept once as `<name>.txt.bak`."
+                )
+
+                with gr.Group():
+                    gr.Markdown("### Dataset")
+                    with gr.Row(elem_classes="dir-row"):
+                        caption_directory = gr.Textbox(
+                            label="Dataset Folder (same folder you train with)",
+                            value=cfg["image_directory"],
+                            placeholder="Click 'Browse…' to pick a folder in datasets/",
+                            max_lines=1,
+                            scale=1,
+                        )
+                        caption_browse_btn = gr.Button(
+                            "📁 Browse…", size="sm", scale=0, min_width=100, elem_classes="browse-btn",
+                        )
+                    folder_picker(caption_directory, caption_browse_btn, DATASETS_DIR, count_images=True)
+
+                with gr.Group():
+                    gr.Markdown("### Step 1 · WD Tagger (draft tags)")
+                    with gr.Row():
+                        wd_threshold = gr.Slider(
+                            label="Tag threshold",
+                            minimum=0.2, maximum=0.7, step=0.05, value=0.35,
+                            info="Lower = more tags (more mistakes), higher = fewer, safer tags.",
+                        )
+                        wd_overwrite = gr.Checkbox(
+                            label="Overwrite existing .txt files",
+                            value=False,
+                            info="Off: images that already have a .txt are skipped.",
+                        )
+                    wd_btn = gr.Button("🏷️ Run WD Tagger", variant="secondary")
+
+                with gr.Group():
+                    gr.Markdown("### Step 2 · Qwen refinement")
+                    with gr.Row():
+                        caption_trigger = gr.Textbox(
+                            label="Trigger word",
+                            placeholder="mycharname",
+                            info="Replaces [@TRIGGER] in the instruction and starts every caption.",
+                            max_lines=1,
+                        )
+                        caption_instruction = gr.Textbox(
+                            label="Instruction file",
+                            value=str(INSTRUCTION_FILE) if INSTRUCTION_FILE.exists() else "",
+                            placeholder="/path/to/instruction.md",
+                            max_lines=1,
+                        )
+                    caption_base_url = gr.Textbox(
+                        label="Server URL (OpenAI-compatible)",
+                        value=os.environ.get(captioning.BASE_URL_ENV, ""),
+                        placeholder="http://llama-server:8080/v1",
+                        info=(
+                            f"The API key is read from the environment variable {captioning.API_KEY_ENV} "
+                            + ("(✓ set)." if os.environ.get(captioning.API_KEY_ENV) else "(✗ NOT set).")
+                        ),
+                        max_lines=1,
+                    )
+                    refine_btn = gr.Button("✨ Refine captions with Qwen", variant="primary")
+
+                caption_log = gr.Textbox(
+                    label="Captioning Log", lines=16, max_lines=16, autoscroll=True, interactive=False,
+                )
+                with gr.Row():
+                    caption_stop_btn = gr.Button("⏹ Stop", variant="stop", size="sm", scale=0, min_width=120)
+
+                wd_event = wd_btn.click(
+                    fn=run_wd_tagger_ui,
+                    inputs=[caption_directory, wd_overwrite, wd_threshold],
+                    outputs=[caption_log],
+                )
+                refine_event = refine_btn.click(
+                    fn=refine_captions_ui,
+                    inputs=[caption_directory, caption_trigger, caption_instruction, caption_base_url],
+                    outputs=[caption_log],
+                )
+                caption_stop_btn.click(fn=None, cancels=[wd_event, refine_event])
 
         # ── All advanced inputs collected for passing to configure_training ─
         adv_inputs = [
