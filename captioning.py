@@ -257,6 +257,10 @@ def clean_caption(caption: str, trigger: str) -> tuple[str, list[str]]:
             continue
         seen.add(tag)
         tags.append(tag)
+    # "solo" means nobody else is in the image, "solo focus" means someone else is: keep the specific one.
+    if "solo focus" in seen and "solo" in seen:
+        tags.remove("solo")
+        duplicates.append("solo (contradicts solo focus)")
     return ", ".join([trigger] + tags), duplicates
 
 

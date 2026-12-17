@@ -14,6 +14,7 @@ from pathlib import Path
 
 import gradio as gr
 import toml
+from PIL import Image
 
 import captioning
 
@@ -277,6 +278,31 @@ def gpu_index_from_choice(choice: str) -> str:
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif"}
 
 
+MAX_UPSCALE = 1.5  # warn when sd-scripts has to enlarge an image more than this
+
+
+def find_small_images(image_dir, resolution) -> list[tuple[str, int, int, float]]:
+    """Images that must be upscaled more than MAX_UPSCALE to reach the training resolution.
+
+    sd-scripts scales every image (bucketing) to about resolution x resolution pixels in area,
+    so small images become blurry and fine details (skin gradients, patterns) get lost.
+    """
+    target_area = float(resolution) ** 2
+    small = []
+    for f in Path(image_dir).iterdir():
+        if not (f.is_file() and f.suffix.lower() in IMAGE_EXTS):
+            continue
+        try:
+            with Image.open(f) as im:
+                w, h = im.size
+        except OSError:
+            continue
+        factor = math.sqrt(target_area / (w * h))
+        if factor > MAX_UPSCALE:
+            small.append((f.name, w, h, factor))
+    return sorted(small, key=lambda item: -item[3])
+
+
 def validate_dataset(image_dir: str) -> tuple[int, list[str], list[str]]:
     """
     Returns (image_count, missing_captions, warnings).
@@ -352,6 +378,10 @@ def _picker_view(root: Path, directory: Path, count_images: bool, note: str = ""
             line = f"🖼️ {n} image(s)"
             if missing:
                 line += f", {len(missing)} without .txt caption"
+            resolution = int(load_config().get("resolution", 768))
+            small = find_small_images(directory, resolution) if n else []
+            if small:
+                line += f", ⚠️ {len(small)} too small for {resolution} px training"
             lines.append(line)
         except OSError:
             pass
@@ -414,24 +444,32 @@ The instruction file is the same for every dataset. Character notes tell the mod
 every image and take priority over the draft tags. They are not saved, so keep your notes somewhere
 (e.g. a text file next to your dataset) and paste them in again for the next run.
 
-**How to write them** – short, plain English, one topic per line:
+**How to write them** – short, plain English, one part per line, each starting with its label:
 
 - **Identity (never tag):** permanent features that belong to the trigger word – hair, eyes, skin, marks,
   tattoos, body. Mention features the model could mistake for clothing (e.g. a dark skin gradient on the
-  legs looks like pantyhose).
+  legs looks like pantyhose). If other characters in your images have wings, tails, halos etc., also say
+  what your character does **not** have (e.g. "She has NO wings and NO halo").
+- **Always tag when visible:** exceptions to the identity rule – permanent features you want in the captions,
+  as Danbooru tags with a short description. Use this for subtle features the LoRA does not learn well on
+  its own (e.g. a skin gradient): the tag connects them to a word you can use in your prompt, and the
+  model learns from every image where they are visible.
 - **Outfit (tag when visible):** the character's usual clothes and accessories **as a comma-separated list of
   Danbooru tags** (singular form). The model copies your wording, so write `crop top, black shirt, ribbed shirt`,
   not "black ribbed crop top". It only tags the items that are visible in each image.
 - **Dataset hints:** what kind of images the folder contains (e.g. "all images are 3D game screenshots",
-  "screenshots contain German subtitles", "one image is a 2D fan illustration").
+  "screenshots contain German subtitles", "one image is a 2D fan illustration", "some images show other
+  characters only partly at the edge, e.g. a black wing").
 
 **Example**
 ```
 Identity (never tag): long black hair in a folded ponytail, yellow eyes, grey marks on the left cheek,
-dark gradient on lower legs and feet (this is skin, NOT pantyhose or socks).
+She has NO wings.
+Always tag when visible: gradient skin (dark gradient from the knees down to the feet; skin, NOT pantyhose).
 Outfit (tag when visible): crop top, black shirt, ribbed shirt, shoulder cutout, long sleeves, metal collar,
 chain, black gloves, denim shorts, cutoffs, black belt, anklet.
 Dataset: most images are 3D game screenshots ("3d"); many have German subtitles ("subtitled").
+Some images show another character only partly (e.g. a black wing at the edge): "1other, solo focus".
 ```
 Keep it to the facts that matter – long notes make every request slower and can distract the model.
 """
@@ -685,6 +723,17 @@ def configure_training(
 
     for w in warnings:
         lines.append(f"⚠ {w}")
+
+    small = find_small_images(image_directory, resolution)
+    if small:
+        lines.append(
+            f"⚠ {len(small)} image(s) are small for {int(resolution)} px training and get upscaled "
+            f"more than {MAX_UPSCALE}x (blurry, fine details get lost). Replace them with larger images:"
+        )
+        for name, w, h, factor in small[:20]:
+            lines.append(f"    • {name} ({w}x{h}, upscaled {factor:.1f}x)")
+        if len(small) > 20:
+            lines.append(f"    … and {len(small) - 20} more")
 
     if n_images == 0:
         lines.append("")
@@ -1389,6 +1438,7 @@ def build_ui() -> gr.Blocks:
                         lines=4,
                         placeholder=(
                             "Identity (never tag): ...\n"
+                            "Always tag when visible: ...\n"
                             "Outfit (tag when visible): ...\n"
                             "Dataset: ..."
                         ),

@@ -178,11 +178,15 @@ Setup:
   The model should answer with the caption as a single line, ideally inside a
   code block.
 - **Character notes (optional):** facts about *this* character and dataset, sent
-  with every image. Use three short parts: *Identity (never tag)* – permanent
+  with every image. Use up to four short parts: *Identity (never tag)* – permanent
   features such as hair, eyes, skin, marks (mention anything that could be mistaken
-  for clothing); *Outfit (tag when visible)* – the usual clothes as a comma-separated
-  list of Danbooru tags (the model copies your wording); *Dataset* – what kind of
-  images the folder contains (e.g. 3D game screenshots, German subtitles).
+  for clothing, and what the character does *not* have, e.g. "NO wings");
+  *Always tag when visible* – exceptions: subtle permanent features the LoRA does
+  not learn well on its own (e.g. `gradient skin`), tagged in every image where they
+  are visible so you can also use the tag in your prompt; *Outfit (tag when visible)* –
+  the usual clothes as a comma-separated list of Danbooru tags (the model copies your
+  wording); *Dataset* – what kind of images the folder contains (e.g. 3D game
+  screenshots, German subtitles, other characters partly visible).
   An example is shown in the UI under *How to write character notes*. Notes are
   not saved – keep them in a text file next to your dataset.
 - **Automatic clean-up:** every caption starts with the trigger word, tags are
@@ -215,7 +219,7 @@ the model then reviews its own previous captions.
    Use the **📁 Browse…** buttons to pick the folders (see [Folder Browser](#folder-browser)).
 3. Adjust **Network Dim/Alpha, Learning Rate, Epochs, Resolution, Repeats** as needed.
 4. Switch to the **Advanced Settings** tab if you want to change optimizer, scheduler, batch size, etc.
-5. Click **⚙️ Configure Training** — this validates your dataset, checks models, estimates steps, and generates the TOML config files.
+5. Click **⚙️ Configure Training** — this validates your dataset (incl. a warning for images that are too small for the training resolution), checks models, estimates steps, and generates the TOML config files.
 6. Click **🚀 Start Training** — logs stream live into the Training Log box.
 7. Trained LoRA (`.safetensors`) is saved to your Output Directory.
 
@@ -285,6 +289,7 @@ time you launch the app.
 | Model missing | Re-run `setup_for_linux.sh` / `setup_for_windows.bat` |
 | `_torchaudio.abi3.so: undefined symbol` | `torchaudio` does not match `torch`. Install the matching build, e.g. `pip install torchaudio==2.9.1+cu128 --index-url https://download.pytorch.org/whl/cu128` |
 | Captioning: "LLAMA_API_KEY is not set" | Set the environment variable before starting the app (it is never read from a file) |
+| Fine details (skin gradients, patterns) are not learned | Check the *too small* warning in **Configure Training** / the folder browser: images that are upscaled more than 1.5× get blurry. Use larger images that show the detail clearly, and consider *Always tag when visible* in the character notes |
 | Captioning: "Server not reachable" | Check the Server URL and that the vision server is running and reachable from where the app runs |
 
 ---
