@@ -70,3 +70,6 @@ Screenshot*.png
 
 # Private notes / prompts
 documentation/anweisung.md
+
+# Local UI settings (paths, training values), written by the app
+config.json
