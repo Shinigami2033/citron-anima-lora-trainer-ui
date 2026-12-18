@@ -189,8 +189,13 @@ Setup:
   screenshots, German subtitles, other characters partly visible).
   An example is shown in the UI under *How to write character notes*. Notes are
   not saved – keep them in a text file next to your dataset.
+- **Tag list (on by default):** *Give Qwen the tagger tag list* adds the ~8,100
+  general tags of the WD tagger to the instruction, so Qwen picks the closest known
+  tag (e.g. `v` instead of `v pose`) instead of inventing one. The server reads the
+  list once per run: the first image takes about 1-2 minutes longer.
 - **Automatic clean-up:** every caption starts with the trigger word, tags are
-  lowercased and duplicates are removed.
+  lowercased and duplicates are removed; `solo` is replaced by `solo focus` when
+  another person is tagged (e.g. `1other`).
 - **Tag check:** tags that are not in the WD tagger vocabulary (~10,800 tags) are
   listed per image and summarized at the end of the log. They are *not* removed –
   they may be invented phrases ("slight smile") or just rare valid tags. Use the

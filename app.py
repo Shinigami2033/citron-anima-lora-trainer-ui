@@ -425,12 +425,20 @@ def run_wd_tagger_ui(folder, overwrite, threshold):
     ))
 
 
-def refine_captions_ui(folder, trigger, instruction_path, base_url, character_notes):
-    yield from _stream_log(captioning.refine_captions(
-        folder, instruction_path, trigger, base_url,
-        character_notes=character_notes,
-        known_tags=captioning.load_known_tags(WD_TAGGER_MODEL_DIR),
-    ))
+def refine_captions_ui(folder, trigger, instruction_path, base_url, character_notes, use_tag_list=True):
+    def lines():
+        tag_list = None
+        if use_tag_list:
+            tag_list = captioning.load_tag_list(WD_TAGGER_MODEL_DIR)
+            if tag_list is None:
+                yield "ℹ️ Tag list not available: run the WD tagger once to download it. Continuing without it."
+        yield from captioning.refine_captions(
+            folder, instruction_path, trigger, base_url,
+            character_notes=character_notes,
+            known_tags=captioning.load_known_tags(WD_TAGGER_MODEL_DIR),
+            tag_list=tag_list,
+        )
+    yield from _stream_log(lines())
 
 
 def restore_captions_ui(folder):
@@ -1456,6 +1464,14 @@ def build_ui() -> gr.Blocks:
                         ),
                         max_lines=1,
                     )
+                    caption_taglist = gr.Checkbox(
+                        value=True,
+                        label="Give Qwen the tagger tag list",
+                        info=(
+                            "Qwen may only use tags the WD tagger knows (~8,100 general tags) and picks the "
+                            "closest one instead of inventing tags. The first image takes about 1-2 minutes longer."
+                        ),
+                    )
                     refine_btn = gr.Button("✨ Refine captions with Qwen", variant="primary")
 
                 caption_log = gr.Textbox(
@@ -1471,7 +1487,8 @@ def build_ui() -> gr.Blocks:
                 )
                 refine_event = refine_btn.click(
                     fn=refine_captions_ui,
-                    inputs=[caption_directory, caption_trigger, caption_instruction, caption_base_url, caption_notes],
+                    inputs=[caption_directory, caption_trigger, caption_instruction, caption_base_url, caption_notes,
+                            caption_taglist],
                     outputs=[caption_log],
                 )
                 restore_btn.click(fn=restore_captions_ui, inputs=[caption_directory], outputs=[caption_log])

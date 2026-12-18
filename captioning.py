@@ -240,6 +240,34 @@ def load_known_tags(model_dir: Path) -> set[str] | None:
     return known | EXTRA_KNOWN_TAGS
 
 
+def load_tag_list(model_dir: Path) -> list[str] | None:
+    """General tags of the WD tagger (no character or rating tags), most common first, or None."""
+    csv_file = tagger_vocabulary_file(model_dir)
+    if not csv_file.is_file():
+        return None
+    with open(csv_file, newline="", encoding="utf-8") as f:
+        rows = [row for row in csv.DictReader(f) if row.get("category") == "0" and row.get("name")]
+    rows.sort(key=lambda row: -int(row.get("count") or 0))
+    return [row["name"].replace("_", " ").strip().lower() for row in rows]
+
+
+TAG_LIST_RULE = """
+
+ALLOWED TAGS
+Every tag you write (except the trigger word) MUST be copied exactly from this list.
+If what you see has no exact tag here, use the closest tag from the list (e.g.
+"cherry blossoms" instead of "cherry blossom tree", "v" instead of "v pose"), or
+leave it out. Never invent a tag that is not in this list.
+"""
+
+# Count tags that mean somebody besides the character is in the image.
+OTHER_PERSON_TAGS = {
+    "1other", "2others", "3others", "4others", "5others", "6+others", "multiple others",
+    "1boy", "2boys", "3boys", "4boys", "5boys", "6+boys", "multiple boys",
+    "2girls", "3girls", "4girls", "5girls", "6+girls", "multiple girls",
+}
+
+
 def _normalize_tag(tag: str) -> str:
     return re.sub(r"\s+", " ", tag.replace("_", " ")).strip().lower()
 
@@ -261,6 +289,10 @@ def clean_caption(caption: str, trigger: str) -> tuple[str, list[str]]:
     if "solo focus" in seen and "solo" in seen:
         tags.remove("solo")
         duplicates.append("solo (contradicts solo focus)")
+    elif "solo" in seen and seen & OTHER_PERSON_TAGS:
+        # "solo" plus another person is a contradiction: she is the focus, but not alone.
+        tags[tags.index("solo")] = "solo focus"
+        duplicates.append("solo → solo focus (another person is tagged)")
     return ", ".join([trigger] + tags), duplicates
 
 
@@ -284,6 +316,7 @@ def restore_backups(folder) -> Iterator[str]:
 def refine_captions(
     folder, instruction_path, trigger: str, base_url: str,
     character_notes: str = "", known_tags: set[str] | None = None,
+    tag_list: list[str] | None = None,
 ) -> Iterator[str]:
     """Let the vision model rewrite every image's .txt. Yields log lines."""
     folder = _check_folder(folder)
@@ -301,6 +334,11 @@ def refine_captions(
         raise ValueError(f"Instruction file not found: {instruction_path}")
 
     system_prompt = load_instruction(instruction_path, trigger)
+    if tag_list:
+        # Kept at the end of the system prompt, which is the same for every image: the server
+        # reads the long list once and reuses it (prompt cache) for the following images.
+        allowed = list(dict.fromkeys(tag_list + sorted(EXTRA_KNOWN_TAGS)))
+        system_prompt += TAG_LIST_RULE + ", ".join(allowed) + "\n"
     character_notes = (character_notes or "").strip()
     images = list_images(folder)
     pairs = [img for img in images if caption_file(img).exists()]
@@ -309,6 +347,9 @@ def refine_captions(
     yield f"Folder: {folder}"
     yield f"{len(pairs)} image(s) with .txt to refine, {len(without_txt)} without .txt (skipped)."
     yield "Character notes: " + ("used" if character_notes else "none")
+    if tag_list:
+        yield (f"Tag list: {len(tag_list)} tagger tags given to the model "
+               "(the first image takes longer, about 1-2 minutes, the others are fast).")
     if known_tags is None:
         yield "ℹ️ Tag check skipped: tagger vocabulary not found (run the WD tagger once to download it)."
 
@@ -343,7 +384,7 @@ def refine_captions(
         done += 1
         yield f"[{i}/{len(pairs)}] ✓ {txt.name}: {caption}"
         if duplicates:
-            yield f"      ↳ removed duplicates: {', '.join(duplicates)}"
+            yield f"      ↳ cleaned up: {', '.join(duplicates)}"
         if known_tags is not None:
             unknown = [t for t in caption.split(", ")[1:] if t not in known_tags]
             if unknown:
